@@ -1,0 +1,102 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-wallets
+      author: itc
+      changes:
+        - createTable:
+            tableName: wallets
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: balance
+                  type: NUMERIC(19,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: VARCHAR(3)
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: wallets-balance-non-negative
+      author: itc
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE wallets
+              ADD CONSTRAINT chk_wallets_balance_non_negative
+              CHECK (balance >= 0);
+
+  - changeSet:
+      id: create-wallet-operations
+      author: itc
+      changes:
+        - createTable:
+            tableName: wallet_operations
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: wallet_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: idempotency_key
+                  type: VARCHAR(64)
+              - column:
+                  name: operation_type
+                  type: VARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount
+                  type: NUMERIC(19,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: NOW()
+        - addForeignKeyConstraint:
+            baseTableName: wallet_operations
+            baseColumnNames: wallet_id
+            referencedTableName: wallets
+            referencedColumnNames: id
+            constraintName: fk_ops_wallet
+            onDelete: CASCADE
+        - createIndex:
+            tableName: wallet_operations
+            indexName: idx_ops_wallet
+            columns:
+              - column: { name: wallet_id }
+        - addUniqueConstraint:
+            tableName: wallet_operations
+            columnNames: idempotency_key
+            constraintName: uq_ops_idempotency_key
+
+  - changeSet:
+      id: seed-wallet-3fa8-rub
+      author: itc
+      comment: "Стартовый кошелёк для ручных проверок через Swagger"
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              INSERT INTO public.wallets (id, balance, currency)
+              VALUES ('3fa85f64-5717-4562-b3fc-2c963f66afa6', 1000.00, 'RUB')
+              ON CONFLICT (id) DO NOTHING;
+
